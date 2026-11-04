@@ -177,12 +177,46 @@
 
 
   <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-SNVM3BF8NG"></script>
   <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-SNVM3BF8NG');
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  /* Analytics räknar bara riktiga besökare: rätt domän, ingen automatisering, känd robot eller testverktyg,
+     och först när någon rör sig på sidan. Egna besök: öppna fastminit.se/?intern=1 en gång i varje webbläsare
+     (?intern=0 slår på igen). Mätningen filtrerar så här från 2026-11-04. */
+  (function(){
+    var ID = 'G-SNVM3BF8NG', DOMAN = 'fastminit.se';
+    window.htSkicka = function(){};
+    var ua = navigator.userAgent || '', host = location.hostname.replace(/^www\./, ''), intern = false;
+    try {
+      var iq = new URLSearchParams(location.search).get('intern');
+      if (iq === '1') localStorage.setItem('ht_intern', '1');
+      if (iq === '0') localStorage.removeItem('ht_intern');
+      intern = localStorage.getItem('ht_intern') === '1';
+    } catch (e) {}
+    var robot = intern || navigator.webdriver === true || host !== DOMAN ||
+      /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|gtmetrix|pingdom|prerender|phantom|selenium|puppeteer|playwright|python|curl|wget|httpclient|facebookexternalhit|ahrefs|semrush|screaming/i.test(ua) ||
+      !(navigator.languages && navigator.languages.length);
+    if (robot) return;
+    var handelser = ['pointermove', 'scroll', 'touchstart', 'keydown', 'click'], klar = false, vantande = [];
+    function start(e){
+      if (klar || (e && e.isTrusted === false)) return;
+      klar = true;
+      handelser.forEach(function(t){ removeEventListener(t, start); });
+      gtag('js', new Date());
+      gtag('config', ID);
+      var s = document.createElement('script'); s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
+      document.head.appendChild(s);
+      vantande.forEach(function(v){ gtag('event', v[0], v[1]); });
+      vantande = [];
+    }
+    handelser.forEach(function(t){ addEventListener(t, start, {passive: true}); });
+    /* htSkicka(namn, parametrar, direkt): klick på kontaktlänkar startar Analytics direkt, övrigt väntar på första rörelsen */
+    window.htSkicka = function(namn, par, direkt){
+      if (direkt) start();
+      if (klar) gtag('event', namn, par); else vantande.push([namn, par]);
+    };
+  })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1283,7 +1317,7 @@
   // Klickmätning (GA4): ett delegerat event för alla CTA:er
   document.addEventListener('click', function (e) {
     var el = e.target.closest('a[href], button[onclick*="mapModal"]');
-    if (!el || typeof gtag !== 'function') return;
+    if (!el) return;
     var href = el.getAttribute('href') || '';
     var type = href.indexOf('tel:') === 0 ? 'ring'
       : href.indexOf('#kontakt') !== -1 ? 'hitta_oss'
@@ -1293,12 +1327,15 @@
       : el.tagName === 'BUTTON' ? 'visa_karta' : null;
     if (!type) return;
     var sec = el.closest('section, nav, footer, .cta-band, .hero, header');
-    gtag('event', 'cta_click', {
+    var par = {
       cta_type: type,
       cta_text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40),
       cta_location: sec ? (sec.id || sec.className.split(' ')[0] || sec.tagName.toLowerCase()) : 'okand',
       page_path: location.pathname
-    });
+    };
+    htSkicka('cta_click', par, true);
+    if (type === 'ring') htSkicka('ring_klick', par, true);
+    else if (type === 'google_maps' || type === 'visa_karta') htSkicka('vagbeskrivning_klick', par, true);
   });
 </script>
 </body>
